@@ -32,6 +32,16 @@ I’m Tamanash, a BCA student at Brainware University in Kolkata. I build web ap
 
 ## Selected projects
 
+### [QuietPreview](https://quietpreview-tamanash.forgivingitem256.chatgpt.site) · Notification privacy
+
+What can someone standing beside you read on your lock screen? I built QuietPreview to help people spot details that can slip into a notification, even when the delivery channel is private.
+
+| Original · Parcel Post | Discreet · Parcel Post |
+| --- | --- |
+| **Delivery arriving**<br>Your order is on its way to 42 Example Street. Delivery code 592816. | **New update**<br>Open the app to view your update. |
+
+[**Try the live preview ↗**](https://quietpreview-tamanash.forgivingitem256.chatgpt.site) · [Source code](https://github.com/Tamanash-009/Tamanash-009/tree/main/projects/quietpreview) · [AWS architecture](https://github.com/Tamanash-009/Tamanash-009/blob/main/projects/quietpreview/aws/ARCHITECTURE.md)
+
 <table>
   <tr>
     <td width="33%" valign="top" align="center">
