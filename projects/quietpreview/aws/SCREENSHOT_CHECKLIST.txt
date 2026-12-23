@@ -1,0 +1,15 @@
+live screenshot checklist (only if required by the evaluator)
+Capture the following from the actual AWS console while the script runs. Do not pause cleanup or
+create duplicate resources merely to make screenshots. The script normally cleans up immediately,
+so prepare console tabs in advance. The genuine API report is available even if no screenshots are taken.
+[ ] CloudFormation stack CREATE_COMPLETE, resources list
+[ ] VPC subnet/route table showing local routes, no gateway or public addressing
+[ ] EC2 instance private IP only, security group with no inbound connections
+[ ] VPC SNS endpoint Available, Interface, private DNS enabled
+[ ] SNS topic encryption and endpoint-specific access policy
+[ ] EC2 console output P3_RESULT showing the successful SNS MessageId and private DNS addresses
+[ ] Matching queue delivery and denied outside-VPC publish, from runner output/evidence
+[ ] CloudFormation DELETE_COMPLETE/absence after cleanup
+Mask account IDs wherever appropriate, never include credentials or actual patient data. Attach only
+genuine screenshots; do not manufacture or edit evidence. The course brief does not explicitly
+require screenshots, but the assessor may have extra submission instructions.

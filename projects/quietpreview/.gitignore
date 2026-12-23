@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.zip
+.env*
+.aws/
+aws/results/
+aws/project3-state.*

@@ -1,0 +1,581 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "QuietPreview Project 3: synthetic report-ready message over a private SNS interface endpoint; one micro instance, no IGW/NAT/public IP.",
+  "Parameters": {
+    "AZ": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "AMI": {
+      "Type": "AWS::EC2::Image::Id"
+    },
+    "RootDevice": {
+      "Type": "String"
+    },
+    "RootSize": {
+      "Type": "Number",
+      "MinValue": 1,
+      "MaxValue": 10
+    },
+    "Challenge": {
+      "Type": "String",
+      "AllowedPattern": "[a-f0-9]{32}"
+    }
+  },
+  "Resources": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": {
+        "CidrBlock": "10.93.0.0/16",
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true,
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-vpc"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "Subnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": "10.93.1.0/24",
+        "AvailabilityZone": {
+          "Ref": "AZ"
+        },
+        "MapPublicIpOnLaunch": false,
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-private"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "RouteTable": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-local-only"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "RouteAssociation": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "Subnet"
+        },
+        "RouteTableId": {
+          "Ref": "RouteTable"
+        }
+      }
+    },
+    "PublisherSG": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "GroupDescription": "Publisher: no ingress, HTTPS only to private subnet",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "10.93.1.0/24"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-publisher-sg"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "EndpointSG": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "GroupDescription": "SNS endpoint: HTTPS from publisher SG only",
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "SourceSecurityGroupId": {
+              "Ref": "PublisherSG"
+            }
+          }
+        ],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "10.93.1.0/24"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-endpoint-sg"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "Topic": {
+      "Type": "AWS::SNS::Topic",
+      "Properties": {
+        "TopicName": {
+          "Fn::Sub": "${AWS::StackName}-reports"
+        },
+        "KmsMasterKeyId": "alias/aws/sns",
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-reports"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "Queue": {
+      "Type": "AWS::SQS::Queue",
+      "Properties": {
+        "QueueName": {
+          "Fn::Sub": "${AWS::StackName}-audit"
+        },
+        "SqsManagedSseEnabled": true,
+        "MessageRetentionPeriod": 600,
+        "VisibilityTimeout": 30,
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-audit"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "QueuePolicy": {
+      "Type": "AWS::SQS::QueuePolicy",
+      "Properties": {
+        "Queues": [
+          {
+            "Ref": "Queue"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "AllowExactTopic",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "sns.amazonaws.com"
+              },
+              "Action": "sqs:SendMessage",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "Queue",
+                  "Arn"
+                ]
+              },
+              "Condition": {
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Ref": "Topic"
+                  }
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Subscription": {
+      "Type": "AWS::SNS::Subscription",
+      "Properties": {
+        "Protocol": "sqs",
+        "Endpoint": {
+          "Fn::GetAtt": [
+            "Queue",
+            "Arn"
+          ]
+        },
+        "TopicArn": {
+          "Ref": "Topic"
+        },
+        "RawMessageDelivery": false
+      },
+      "DependsOn": "QueuePolicy"
+    },
+    "PublisherRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "PublishOnlyLabTopic",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sns:Publish",
+                  "Resource": {
+                    "Ref": "Topic"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "kms:GenerateDataKey*",
+                    "kms:Decrypt"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "kms:ViaService": {
+                        "Fn::Sub": "sns.${AWS::Region}.amazonaws.com"
+                      }
+                    },
+                    "ForAnyValue:StringEquals": {
+                      "kms:ResourceAliases": "alias/aws/sns"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-publisher-role"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      }
+    },
+    "InstanceProfile": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "PublisherRole"
+          }
+        ]
+      }
+    },
+    "Endpoint": {
+      "Type": "AWS::EC2::VPCEndpoint",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "VpcEndpointType": "Interface",
+        "ServiceName": {
+          "Fn::Sub": "com.amazonaws.${AWS::Region}.sns"
+        },
+        "SubnetIds": [
+          {
+            "Ref": "Subnet"
+          }
+        ],
+        "SecurityGroupIds": [
+          {
+            "Ref": "EndpointSG"
+          }
+        ],
+        "PrivateDnsEnabled": true,
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "PublisherRole",
+                    "Arn"
+                  ]
+                }
+              },
+              "Action": "sns:Publish",
+              "Resource": {
+                "Ref": "Topic"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "TopicPolicy": {
+      "Type": "AWS::SNS::TopicPolicy",
+      "Properties": {
+        "Topics": [
+          {
+            "Ref": "Topic"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "DenyPublishOutsidePrivateEndpoint",
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "sns:Publish",
+              "Resource": {
+                "Ref": "Topic"
+              },
+              "Condition": {
+                "StringNotEquals": {
+                  "aws:sourceVpce": {
+                    "Ref": "Endpoint"
+                  }
+                }
+              }
+            },
+            {
+              "Sid": "AllowPublisherFromPrivateEndpoint",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "PublisherRole",
+                    "Arn"
+                  ]
+                }
+              },
+              "Action": "sns:Publish",
+              "Resource": {
+                "Ref": "Topic"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:sourceVpce": {
+                    "Ref": "Endpoint"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Publisher": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": {
+          "Ref": "AMI"
+        },
+        "InstanceType": "t3.micro",
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfile"
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "SubnetId": {
+              "Ref": "Subnet"
+            },
+            "GroupSet": [
+              {
+                "Ref": "PublisherSG"
+              }
+            ],
+            "AssociatePublicIpAddress": false,
+            "DeleteOnTermination": true
+          }
+        ],
+        "MetadataOptions": {
+          "HttpTokens": "required",
+          "HttpEndpoint": "enabled"
+        },
+        "CreditSpecification": {
+          "CPUCredits": "standard"
+        },
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": {
+              "Ref": "RootDevice"
+            },
+            "Ebs": {
+              "VolumeType": "gp3",
+              "VolumeSize": {
+                "Ref": "RootSize"
+              },
+              "Encrypted": true,
+              "KmsKeyId": "alias/aws/ebs",
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Sub": "#!/bin/bash\nset -eu\n/usr/bin/python3 - <<'PRIVATE_SNS_PY'\n\"\"\"EC2 boot program; no external dependencies or package installation.\"\"\"\nimport json, os, socket, subprocess, time\nfrom pathlib import Path\nREGION = \"${AWS::Region}\"\nTOPIC = \"${Topic}\"\nTOKEN = \"${Challenge}\"\nHOST = \"sns.\" + REGION + \".amazonaws.com\"\npayload = {\"schema\":\"report-ready-v1\",\"classification\":\"SYNTHETIC_DEMO_ONLY\",\"report_status\":\"READY\",\"challenge\":TOKEN,\"notice\":\"Open the app to view your update.\"}\nos.makedirs(\"/opt/private-sns-lab\", mode=0o700, exist_ok=True)\np = Path(\"/opt/private-sns-lab/report-notification.json\")\np.write_text(json.dumps(payload))\np.chmod(0o600)\ndef emit(value):\n    line = \"P3_RESULT \" + json.dumps(value, separators=(\",\", \":\"))\n    print(line, flush=True)\n    with open(\"/dev/console\", \"w\") as c:\n        c.write(line + \"\\n\")\nfor attempt in range(1, 13):\n    try:\n        addresses = sorted({x[4][0] for x in socket.getaddrinfo(HOST, 443, family=socket.AF_INET, type=socket.SOCK_STREAM)})\n        if not addresses:\n            raise RuntimeError(\"SNS DNS did not return IPv4 addresses\")\n        proc = subprocess.run([\"aws\",\"sns\",\"publish\",\"--topic-arn\",TOPIC,\"--message\",\"file://\"+str(p),\"--region\",REGION,\"--endpoint-url\",\"https://\"+HOST,\"--output\",\"json\",\"--no-cli-pager\",\"--cli-connect-timeout\",\"5\",\"--cli-read-timeout\",\"10\"], capture_output=True, text=True, timeout=25, env={**os.environ,\"AWS_MAX_ATTEMPTS\":\"1\",\"AWS_RETRY_MODE\":\"standard\",\"AWS_PAGER\":\"\"})\n        if proc.returncode:\n            raise RuntimeError(proc.stderr.strip()[:400])\n        result = json.loads(proc.stdout)\n        emit({\"challenge\":TOKEN,\"message_id\":result[\"MessageId\"],\"hostname\":HOST,\"dns_addresses\":addresses,\"attempt\":attempt})\n        break\n    except Exception as e:\n        print(\"P3 attempt\", attempt, str(e)[:400], flush=True)\n        if attempt == 12:\n            emit({\"challenge\":TOKEN,\"error\":str(e)[:400],\"attempt\":attempt})\n        else:\n            time.sleep(10)\n\nPRIVATE_SNS_PY\n"
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-private-publisher"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "QuietPreview-Private-SNS"
+          }
+        ]
+      },
+      "DependsOn": [
+        "Endpoint",
+        "TopicPolicy",
+        "Subscription",
+        "RouteAssociation"
+      ]
+    }
+  },
+  "Outputs": {
+    "Vpc": {
+      "Value": {
+        "Ref": "Vpc"
+      }
+    },
+    "Subnet": {
+      "Value": {
+        "Ref": "Subnet"
+      }
+    },
+    "RouteTable": {
+      "Value": {
+        "Ref": "RouteTable"
+      }
+    },
+    "Endpoint": {
+      "Value": {
+        "Ref": "Endpoint"
+      }
+    },
+    "Topic": {
+      "Value": {
+        "Ref": "Topic"
+      }
+    },
+    "Queue": {
+      "Value": {
+        "Ref": "Queue"
+      }
+    },
+    "QueueArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Queue",
+          "Arn"
+        ]
+      }
+    },
+    "Instance": {
+      "Value": {
+        "Ref": "Publisher"
+      }
+    },
+    "PublisherSG": {
+      "Value": {
+        "Ref": "PublisherSG"
+      }
+    },
+    "EndpointSG": {
+      "Value": {
+        "Ref": "EndpointSG"
+      }
+    },
+    "PublisherRole": {
+      "Value": {
+        "Fn::GetAtt": [
+          "PublisherRole",
+          "Arn"
+        ]
+      }
+    }
+  }
+}

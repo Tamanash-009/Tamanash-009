@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>QuietPreview · Notification privacy check</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#f6f7f3;color:#202c29;font:16px/1.5 system-ui,sans-serif}main,header,footer{width:min(1120px,92%);margin:auto}header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding:24px 0;border-bottom:1px solid #d8ded7}.brand{font-weight:800;letter-spacing:-1px;font-size:22px;display:flex;gap:10px;align-items:center}.logo{background:#164f43;color:#d2fa98;padding:0 9px;border-radius:11px;font-size:25px}.small,small,footer{font-size:13px;color:#50645d}h1{font-size:clamp(32px,4vw,52px);letter-spacing:-.055em;line-height:1.1;margin:34px 0 10px}p{margin:0 0 20px}h2{font-size:19px;letter-spacing:-.5px;margin:0}section{display:grid;grid-template-columns:1.2fr 1fr;gap:22px;align-items:start}.panel,.stage{min-width:0}.panel{border:1px solid #dce2da;background:white;border-radius:24px;padding:26px}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #d1dcd5;background:white;padding:8px 14px;border-radius:12px;font-size:14px;font-weight:600}button:hover{background:#eef5ee}button[aria-pressed=true],.primary{background:#164f43;color:white;border-color:#164f43}.primary:hover{background:#216b59}button:focus-visible,input:focus,textarea:focus{outline:3px solid #51a58d;outline-offset:2px}nav{justify-content:start;margin:16px 0;gap:6px}label{display:block;font-size:14px;font-weight:650;margin:12px 0 5px}input,textarea{padding:11px 13px;border:1px solid #ccd6cf;border-radius:12px;width:100%;resize:vertical;background:#fbfcfa}textarea{display:block;min-height:92px}.count{text-align:right;margin-top:4px}.result{border-top:1px solid #e2e7e1;margin-top:17px;padding-top:18px}#status{color:#93400e;font-weight:700}ul{padding-left:20px;font-size:14px;margin:8px 0 16px}li{margin:4px 0}.safe{background:#eaf4e9;border-radius:16px;padding:16px}.safe p{margin:6px 0 14px}.stage{background:#dde8e2;border-radius:24px;padding:23px 16px;text-align:center}.phone{margin:20px auto 14px;width:min(310px,100%);min-height:490px;padding:12px 13px 36px;border:7px solid #1b2626;border-radius:45px;background:radial-gradient(ellipse at 98% 105%,#102a35 0 31%,transparent 31.3%),radial-gradient(ellipse at 15% 108%,#195653 0 44%,transparent 44.4%),radial-gradient(ellipse at 96% 100%,#5a9e8c 0 54%,transparent 54.4%),linear-gradient(150deg,#234b52,#8abfa2 65%,#d6ebaf);color:white;box-shadow:0 14px 28px #13393233}.island{background:#151e20;width:78px;height:21px;margin:0 auto 32px;border-radius:20px}.time{font-size:clamp(46px,15vw,69px);font-weight:550;letter-spacing:-4px;line-height:1.1;margin-bottom:28px}.note{min-width:0;text-align:left;border-radius:20px;background:#ffffffed;padding:14px;color:#182e29;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}.note .row{font-size:12px;color:#415751;margin-bottom:5px}.note strong{display:block}.stage .small{max-width:340px;margin:auto}.switch{display:flex;justify-content:center;gap:6px;margin-top:14px}footer{padding:24px 0 35px}details{margin:20px 0 0;font-size:14px}summary{cursor:pointer;font-weight:650}details p{margin:9px 0}#feedback{font-size:13px}#manual{height:110px}button:disabled{opacity:.5;cursor:default}@media(max-width:760px){section{grid-template-columns:1fr}.panel{padding:18px}header{padding:15px 0}h1{margin-top:22px}.phone{min-height:395px}.stage{padding:18px 10px}nav button{padding:7px 10px}}
+</style></head><body>
+<header><div class="brand"><span class="logo" aria-hidden="true">◒</span>QuietPreview</div><span class="small">Runs locally · No sign-in</span></header>
+<main><h1>What shows up on a locked phone?</h1><p>Check a notification for sensitive details and compare a more discreet version.</p>
+<section><div class="panel"><div class="row"><h2>Notification draft</h2><button id="clear">Clear</button></div>
+<nav aria-label="Load a sample" id="samples"></nav>
+<label for="app">App name</label><input autocomplete="off" id="app" maxlength="60" spellcheck="false">
+<label for="subject">Title</label><input autocomplete="off" id="subject" maxlength="120" spellcheck="false">
+<label for="body">Message</label><textarea id="body" maxlength="500" autocomplete="off" spellcheck="false"></textarea>
+<div class="row small"><span>Use made-up details for testing.</span><span id="count"></span></div>
+<div class="result" aria-live="polite"><div id="status"></div><ul id="flags"></ul></div>
+<div class="safe"><h2>Discreet version</h2><p><b>New update</b><br>Open the app to view your update.</p><div class="row"><button class="primary" id="copy">Copy title &amp; message</button><button id="save">Save JSON</button></div><div id="feedback" role="status"></div><textarea hidden readonly id="manual" aria-label="Copy this text manually"></textarea></div>
+</div>
+<div class="stage"><h2>Lock screen preview</h2><div class="switch"><button id="before" aria-pressed="true">Original</button><button id="after" aria-pressed="false">Discreet</button></div>
+<div class="phone"><div class="island"></div><div>Tuesday, 12 May</div><div class="time">9:41</div><div class="note" id="card"><div class="row"><b id="sender"></b><span>now</span></div><strong id="heading"></strong><span id="message"></span></div></div>
+<div class="small">Illustrative preview. The app name stays visible in both versions and can reveal context on its own.</div></div></section>
+<details><summary>What does this check miss?</summary><p>English keyword and pattern checks flag some health, money, contact, location, link, code and identifier details. They can miss names, unusual formats, other languages and context. Review every field yourself. A clean result carries no guarantee. The generic rewrite removes message-specific instructions, so review urgent notices separately.</p><p>Drafts stay in this page’s memory. Copy and Save export only the generic title and body. Browser extensions, clipboard history and downloaded files are outside the app’s control.</p></details></main>
+<footer><span>Built by Tamanash Chakraborty</span><span>QuietPreview · Offline edition</span></footer>
+<script>
+const $=id=>document.getElementById(id);
+const examples={
+Health:['Care Desk','Blood test results ready','Your lab report is ready. Patient ID: DEMO-4821. View it at https://example.invalid/report'],
+Banking:['Pocket Bank','Payment received','₹2,800 credited to account ending 1234. Balance ₹18,500.'],
+School:['Classroom','Exam results','Roll number 9182 scored 87% in the term exam.'],
+Delivery:['Parcel Post','Delivery arriving','Your order is on its way to 42 Example Street. Delivery code 592816.']
+};
+const rules=[
+['Health information',/\b(patient|clinic|medical|hospital|lab|blood|prescription|diagnosis|therapy|hiv|doctor|medication|test results?|health|cancer|pregnan\w*)\b/i,'Move clinical details into the signed-in app.'],
+['Financial details',/[₹$£€]\s*\d|\b(bank|credited|debited|balance|payment|salary|inr|usd|account ending)\b/i,'Hide amounts and account details.'],
+['Contact details',/[\w.+-]+@[\w.-]+\.\w+|(?:\+?\d[\s().-]*){9,15}/,'Remove phone numbers and email addresses.'],
+['Access code',/\b(otp|pin|passcode|password|verification code|delivery code|security code)\b|\b\d{6}\b/i,'Keep access codes off the lock screen.'],
+['Link',/https?:\/\/|www\./i,'Direct people to open the app.'],
+['Personal identifier',/\b(id|roll (?:number|no)|account (?:ending|number)|dob|date of birth|passport|aadhaar)\b/i,'Remove identifiers and birth dates.'],
+['Education records',/\b(grade|exam|marks|scored|gpa)\b/i,'Keep results inside the student portal.'],
+['Location',/\b(address|street|avenue|road|lane|apartment|flat|postcode|zip code)\b/i,'Hide precise locations.']
+];
+const safe={title:'New update',body:'Open the app to view your update.'};
+let discreet=false;
+const fields=['app','subject','body'];
+function render(){
+ const values=fields.map(k=>$(k).value.trim());
+ const [app,title,body]=values;
+ $('sender').textContent=app||'App';$('heading').textContent=discreet?safe.title:title;$('message').textContent=discreet?safe.body:body;
+ $('card').hidden=!discreet&&!values.some(Boolean);
+ $('before').setAttribute('aria-pressed',String(!discreet));$('after').setAttribute('aria-pressed',String(discreet));
+ $('count').textContent=$('body').value.length+' / 500';
+ $('flags').replaceChildren();let total=0;
+ for(const [name,re,tip] of rules){
+ const where=['app name','title','message'].filter((_,i)=>re.test(values[i]));
+ if(where.length){total++;const li=document.createElement('li');li.textContent=name+' ('+where.join(', ')+'). '+tip;$('flags').append(li)}
+ }
+ $('status').textContent=!values.some(Boolean)?'Start typing or choose a sample.':total?total+(total===1?" area":" areas")+" to review in the original":'No patterns found. Check names and context manually.';
+ $('status').style.color=total?'#93400e':'#164f43';
+}
+function reset(){discreet=false;$('feedback').textContent='';$('manual').hidden=true;render()}
+for(const [name,values] of Object.entries(examples)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{fields.forEach((id,i)=>$(id).value=values[i]);reset()};$('samples').append(b)}
+fields.forEach(id=>$(id).oninput=reset);
+$('clear').onclick=()=>{fields.forEach(id=>$(id).value='');reset();$('app').focus()};
+$('before').onclick=()=>{discreet=false;render()};$('after').onclick=()=>{discreet=true;render()};
+$('copy').onclick=async()=>{const text=safe.title+'\n'+safe.body;try{await navigator.clipboard.writeText(text);$('feedback').textContent='Discreet text copied.'}catch{$('manual').hidden=false;$('manual').value=text;$('manual').select();$('feedback').textContent='Select Copy on your device.'}};
+$('save').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(safe,null,2)],{type:'application/json'}));link.download='discreet-notification.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);$('feedback').textContent='Requested download of the discreet text only.'};
+$('samples').firstChild.click();
+</script></body></html>
